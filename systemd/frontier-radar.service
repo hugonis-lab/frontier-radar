@@ -1,0 +1,17 @@
+# frontier-radar daily scout service (strictly read-only).
+# Generic 12-Factor unit: zero hardcoded usernames or absolute paths.
+[Unit]
+Description=Frontier Radar — Zero-cost daily AI, hardware, release, and paper scout
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=XDG_CONFIG_HOME=%h/.config
+Environment=XDG_STATE_HOME=%h/.local/state
+Environment=XDG_CACHE_HOME=%h/.cache
+EnvironmentFile=-%h/.config/frontier-radar/env
+ExecStart=%h/.local/bin/frontier-radar run

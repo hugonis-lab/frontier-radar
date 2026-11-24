@@ -1,0 +1,12 @@
+# frontier-radar daily timer: Mon-Sun 06:30 America/Chicago.
+# Generic 12-Factor unit: zero hardcoded usernames or absolute paths.
+[Unit]
+Description=Frontier Radar — Daily scout timer (Mon-Sun 06:30 America/Chicago)
+
+[Timer]
+OnCalendar=Mon..Sun 06:30:00 America/Chicago
+RandomizedDelaySec=60s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
