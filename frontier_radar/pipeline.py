@@ -111,7 +111,10 @@ def run_radar(
                     kb_sync_ok, kb_sync_summary = trigger_kb_sync(settings.kb_sync_cmd)
 
         # 7. Non-spammy high-ROI upgrade candidate surfacing
-        surface_candidates = select_surfaceable_candidates(scored, state, settings, now_utc=now)
+        preferred_cids = [str(c.get("canonical_id") or "") for c in synthesis.upgrade_candidates if c.get("canonical_id")]
+        surface_candidates = select_surfaceable_candidates(
+            scored, state, settings, preferred_ids=preferred_cids, now_utc=now
+        )
         surfaced_ids: list[str] = []
         surface_skipped = ""
         if enable_surface:
@@ -167,7 +170,13 @@ def run_radar(
 
         # 8. Calm read-first live status panel update
         if settings.panel_path is not None and not dry_run:
-            written_panel = write_radar_panel(settings.panel_path, report, high_items, now_utc=now)
+            written_panel = write_radar_panel(
+                settings.panel_path,
+                report,
+                high_items,
+                curated_upgrades=synthesis.upgrade_candidates,
+                now_utc=now,
+            )
             report.panel_path = str(written_panel)
 
         if not dry_run:

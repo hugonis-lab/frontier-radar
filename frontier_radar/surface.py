@@ -20,6 +20,7 @@ def write_radar_panel(
     report: RunReport,
     high_candidates: list[ScoredItem],
     *,
+    curated_upgrades: list[dict[str, Any]] | None = None,
     now_utc: datetime | None = None,
 ) -> Path:
     """Atomically publish a calm read-first status panel (zero emojis, panel.schema.json compliant)."""
@@ -43,7 +44,18 @@ def write_radar_panel(
     ]
     if report.brief_path:
         md_lines.append(f"**Brief**: `{Path(report.brief_path).name}`")
-    if high_candidates:
+    if curated_upgrades:
+        md_lines.append("")
+        md_lines.append("**Top Upgrade Candidates**")
+        for c in curated_upgrades[:3]:
+            title = strip_emojis(str(c.get("title") or ""))
+            url = str(c.get("url") or "")
+            target = strip_emojis(str(c.get("target_tier") or ""))
+            score = c.get("score", "")
+            why = strip_emojis(str(c.get("rationale") or ""))[:120]
+            fit = f" [{target}]" if target else ""
+            md_lines.append(f"- **[{title}]({url})**{fit} (`{score}`): {why}")
+    elif high_candidates:
         md_lines.append("")
         md_lines.append("**Top Upgrade Candidates**")
         for s in high_candidates[:3]:
@@ -92,12 +104,27 @@ def select_surfaceable_candidates(
     state: RadarStateStore,
     settings: RadarSettings,
     *,
+    preferred_ids: list[str] | None = None,
     now_utc: datetime | None = None,
 ) -> list[ScoredItem]:
     """Select strictly non-spammy, cooldown-eligible high-ROI candidates."""
-    eligible: list[ScoredItem] = []
+    by_cid = {s.item.canonical_id: s for s in scored_items}
+    ordered: list[ScoredItem] = []
+    seen: set[str] = set()
+    for cid in preferred_ids or []:
+        if cid in by_cid and cid not in seen:
+            ordered.append(by_cid[cid])
+            seen.add(cid)
     for s in scored_items:
-        if s.score < settings.high_roi_threshold or s.roi_tier != "high":
+        if s.item.canonical_id not in seen:
+            ordered.append(s)
+            seen.add(s.item.canonical_id)
+
+    eligible: list[ScoredItem] = []
+    for s in ordered:
+        if s.score < settings.high_roi_threshold:
+            continue
+        if s.roi_tier != "high" and s.item.canonical_id not in set(preferred_ids or []):
             continue
         if not state.can_surface(s.item.canonical_id, settings.surface_cooldown_days, now_utc=now_utc):
             continue
@@ -128,12 +155,13 @@ def surface_high_roi_candidates(
         return [c.item.canonical_id for c in candidates], "dry_run"
 
     title = strip_emojis(f"Frontier Radar ({run_date}): {len(candidates)} high-ROI upgrade candidate(s)")
-    msg_lines: list[str] = []
+    # Lead with non-dash line so strict CLI option parsers never misread `--message` as a flag.
+    msg_lines: list[str] = [f"Frontier Radar {run_date} ({len(candidates)} high-ROI candidate(s)):"]
     for c in candidates:
         it = c.item
         fit = f" [{', '.join(it.matched_tiers)}]" if it.matched_tiers else ""
         msg_lines.append(
-            f"- {strip_emojis(it.title)}{fit} (score {c.score:.0f}): {strip_emojis(c.why_it_matters or it.summary)[:140]} ({it.url})"
+            f"* {strip_emojis(it.title)}{fit} (score {c.score:.0f}): {strip_emojis(c.why_it_matters or it.summary)[:140]} ({it.url})"
         )
     if brief_path:
         msg_lines.append(f"Brief: {brief_path}")

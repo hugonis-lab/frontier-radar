@@ -139,42 +139,42 @@ def default_queries() -> list[QuerySpec]:
             topic="releases",
             limit=2,
         ),
-        # arXiv direct recent papers (sorted by submittedDate descending)
+        # arXiv direct recent papers (sorted by submittedDate descending, field-prefixed for precision)
         QuerySpec(
             lane="arxiv",
-            query="(quantization OR FP4 OR NVFP4 OR MXFP8 OR GPTQ OR AWQ) AND (LLM OR transformer OR KV cache)",
+            query='(ti:quantization OR abs:NVFP4 OR abs:MXFP8 OR abs:FP4 OR abs:GPTQ OR abs:AWQ OR abs:"KV cache") AND (abs:LLM OR abs:"language model")',
             topic="papers_quant",
             limit=8,
             extra={"categories": ["cs.LG", "cs.CL", "cs.AI", "cs.DC"]},
         ),
         QuerySpec(
             lane="arxiv",
-            query="(speculative decoding OR multi-token prediction OR draft model) AND (LLM OR inference)",
+            query='(ti:"speculative decoding" OR abs:"speculative decoding" OR abs:"multi-token prediction") AND (abs:LLM OR abs:inference)',
             topic="papers_quant",
             limit=6,
             extra={"categories": ["cs.LG", "cs.CL", "cs.AI"]},
         ),
         QuerySpec(
             lane="arxiv",
-            query="(coding agent OR tool use OR multi-agent OR Model Context Protocol) AND (benchmark OR evaluation OR autonomous)",
+            query='(ti:"coding agent" OR abs:"coding agent" OR abs:"Model Context Protocol" OR ti:"tool use") AND (abs:benchmark OR abs:evaluation OR abs:LLM)',
             topic="papers_agents",
             limit=8,
             extra={"categories": ["cs.SE", "cs.AI", "cs.CL", "cs.LG"]},
         ),
-        # SearXNG loopback metasearch discovery
+        # SearXNG loopback metasearch discovery (it/news/science categories yield clean canonical URLs)
         QuerySpec(
             lane="searxng",
-            query="vLLM OR llama.cpp release FP4 OR NVFP4 quantization benchmark",
+            query="vLLM FP4 NVFP4 quantization",
             topic="web_signals",
             limit=6,
-            extra={"time_range": "week"},
+            extra={"categories": "it,news"},
         ),
         QuerySpec(
             lane="searxng",
-            query="Model Context Protocol OR coding agent release local LLM 16GB 24GB VRAM",
+            query="Model Context Protocol coding agent local LLM",
             topic="web_signals",
             limit=6,
-            extra={"time_range": "week"},
+            extra={"categories": "it,news"},
         ),
     ]
 

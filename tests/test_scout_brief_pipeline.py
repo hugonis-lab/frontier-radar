@@ -134,6 +134,27 @@ class ScoutAndPipelineTests(unittest.TestCase):
         self.assertEqual(len(syn.upgrade_candidates), 1)
         self.assertEqual(syn.upgrade_candidates[0]["canonical_id"], scored[0].item.canonical_id)
         self.assertEqual(strip_emojis(f"Hello {rocket} World"), "Hello World")
+        self.assertEqual(strip_emojis(f"Line1 {rocket}\n\nLine2"), "Line1 \n\nLine2")
+
+    def test_rank_items_collapses_duplicate_hf_model_family_repacks(self) -> None:
+        settings = load_settings(config_path=self.root / "none.json", env={"HOME": str(self.root)})
+        repacks = [
+            RadarItem(
+                canonical_id=f"hf:org{i}/coolmodel-14b-gguf",
+                lane="huggingface",
+                topic="local_models",
+                title=f"org{i}/CoolModel-14B-GGUF",
+                url=f"https://huggingface.co/org{i}/CoolModel-14B-GGUF",
+                published="2026-11-24",
+                metrics={"downloads": 1000 * (i + 1), "likes": 10 * (i + 1)},
+                vram_gb=8.5,
+                matched_tiers=["tier_16gb", "tier_24gb"],
+            )
+            for i in range(5)
+        ]
+        ranked = rank_items(repacks, settings, now_utc=self.now, max_per_model_family=2)
+        self.assertEqual(len(ranked), 2)
+        self.assertEqual(ranked[0].item.title, "org4/CoolModel-14B-GGUF")
 
     def test_end_to_end_pipeline_writes_brief_panel_dedupes_and_surfaces_once(self) -> None:
         marker_file = self.root / "surface_calls.jsonl"

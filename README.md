@@ -4,6 +4,20 @@ Zero-cost daily scout for local AI models, quantization releases, runtime update
 
 Built with Python 3.11+ stdlib only (zero pip dependencies) and strict 12-Factor separation between portable code and machine-local hardware config.
 
+## Quick Start & CLI Usage
+
+```bash
+chmod +x bin/frontier-radar
+ln -sf "$PWD/bin/frontier-radar" "$HOME/.local/bin/frontier-radar"
+
+frontier-radar init-config
+frontier-radar check
+frontier-radar run --dry-run --json
+frontier-radar run
+frontier-radar status
+frontier-radar history --limit 10
+```
+
 ## What It Does
 
 - **Multi-lane read-only collection** via a pluggable collector registry (`COLLECTOR_REGISTRY`):
@@ -26,20 +40,6 @@ Built with Python 3.11+ stdlib only (zero pip dependencies) and strict 12-Factor
 - Strictly read-only: never downloads model weights, executes external code, sends cookies/credentials to public APIs, or mutates remote services.
 - SSRF-hardened pinned-IP HTTP GET validates public global IPv4/IPv6 addresses on every hop and refuses loopback, RFC1918, CGNAT, link-local, and tailnet destinations for external fetches.
 - Outbound query and URL hygiene checks prevent private paths, secrets, and machine-local terms from leaving the host.
-
-## Installation
-
-```bash
-chmod +x bin/frontier-radar
-ln -sf "$PWD/bin/frontier-radar" "$HOME/.local/bin/frontier-radar"
-```
-
-Generate a machine-local config outside Git (mode `0600`):
-
-```bash
-frontier-radar init-config
-frontier-radar check
-```
 
 ## Configuration
 
@@ -70,16 +70,6 @@ cp systemd/frontier-radar.{service,timer} "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload
 systemctl --user enable --now frontier-radar.timer
 systemctl --user list-timers frontier-radar.timer
-```
-
-## CLI Usage
-
-```bash
-frontier-radar check
-frontier-radar run --dry-run --json
-frontier-radar run
-frontier-radar status
-frontier-radar history --limit 10
 ```
 
 ## Extending With Custom Collectors

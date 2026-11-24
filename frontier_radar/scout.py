@@ -43,7 +43,10 @@ class LLMEndpoint:
 
 
 def strip_emojis(text: str) -> str:
-    return re.sub(r"\s{2,}", " ", _RE_EMOJI.sub("", str(text or ""))).strip()
+    cleaned = _RE_EMOJI.sub("", str(text or ""))
+    # Collapse horizontal multi-spaces while preserving intentional line breaks.
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned.strip()
 
 
 def _load_profiles_catalog(path: Path) -> dict[str, Any]:
@@ -201,6 +204,7 @@ def _build_scout_messages(scored_items: list[ScoredItem], settings: RadarSetting
         "You are a concise, technical AI infrastructure and local-hardware scout. "
         "Synthesize ONLY the provided JSON items into actionable engineering intelligence. "
         "Never invent URLs, numbers, benchmarks, or item IDs. Use zero emojis. "
+        "In prose fields (executive_summary, why_it_matters, rationale, next_step), always refer to items by their title or repo name, never by numeric id.\n"
         "Return strict JSON matching this schema:\n"
         "{\n"
         '  "executive_summary": "2-3 concrete sentences summarizing today\'s highest-value signals.",\n'

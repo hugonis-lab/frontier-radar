@@ -65,59 +65,69 @@ def collect_searxng(spec: QuerySpec, settings: RadarSettings, now_utc: datetime)
     if hygiene_err:
         raise NetworkSafetyError(hygiene_err)
 
-    params: dict[str, str] = {"q": spec.query, "format": "json"}
-    time_range = str(spec.extra.get("time_range") or "week").strip()
-    if time_range in ("day", "week", "month", "year"):
-        params["time_range"] = time_range
+    time_range = str(spec.extra.get("time_range") or "").strip()
     categories = str(spec.extra.get("categories") or "").strip()
-    if categories:
-        params["categories"] = categories
 
-    url = f"{settings.search_url.rstrip('/')}/search?{urllib.parse.urlencode(params)}"
-    status, reason, body = loopback_http_get(url, timeout_sec=settings.http_timeout)
-    if status >= 400:
-        raise RuntimeError(f"SearXNG returned HTTP {status} {reason}".strip())
+    def _fetch(tr: str) -> list[dict[str, Any]]:
+        params: dict[str, str] = {"q": spec.query, "format": "json"}
+        if tr in ("day", "week", "month", "year"):
+            params["time_range"] = tr
+        if categories:
+            params["categories"] = categories
+        url = f"{settings.search_url.rstrip('/')}/search?{urllib.parse.urlencode(params)}"
+        status, reason, body = loopback_http_get(url, timeout_sec=settings.http_timeout)
+        if status >= 400:
+            raise RuntimeError(f"SearXNG returned HTTP {status} {reason}".strip())
+        data = json.loads(body.decode("utf-8", errors="replace"))
+        rows = data.get("results") if isinstance(data, dict) else []
+        return rows if isinstance(rows, list) else []
 
-    data = json.loads(body.decode("utf-8", errors="replace"))
-    raw_results = data.get("results") if isinstance(data, dict) else []
-    if not isinstance(raw_results, list):
-        return []
-
-    items: list[RadarItem] = []
-    seen_urls: set[str] = set()
-    for row in raw_results:
-        if not isinstance(row, dict):
-            continue
-        clean_url = sanitize_public_url(str(row.get("url") or ""))
-        if not clean_url or clean_url in seen_urls:
-            continue
-        seen_urls.add(clean_url)
-        title = _clean_text(str(row.get("title") or ""), 160)
-        if not title:
-            continue
-        published = _extract_date(str(row.get("publishedDate") or row.get("pubdate") or ""))
-        if published and not _is_within_days(published, now_utc, max(settings.days_back, 30)):
-            continue
-        engines = row.get("engines")
-        engine_str = ",".join(str(e) for e in engines[:3]) if isinstance(engines, list) else str(row.get("engine") or "searxng")
-        snippet = _clean_text(str(row.get("content") or ""), 300)
-        m_arxiv = _RE_ARXIV_ID.search(clean_url)
-        canonical_id = f"arxiv:{m_arxiv.group(1).lower()}" if m_arxiv else f"url:{clean_url.lower()}"
-        items.append(
-            RadarItem(
-                canonical_id=canonical_id,
-                lane="searxng",
-                topic=spec.topic,
-                title=title,
-                url=clean_url,
-                published=published,
-                summary=snippet,
-                source_meta=f"searxng:{engine_str}",
-                tags=["web", spec.topic],
+    def _parse(rows: list[dict[str, Any]]) -> list[RadarItem]:
+        out: list[RadarItem] = []
+        seen_urls: set[str] = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            clean_url = sanitize_public_url(str(row.get("url") or ""))
+            if not clean_url or clean_url in seen_urls:
+                continue
+            seen_urls.add(clean_url)
+            title = _clean_text(str(row.get("title") or ""), 160)
+            if not title:
+                continue
+            published = _extract_date(str(row.get("publishedDate") or row.get("pubdate") or ""))
+            if published and not _is_within_days(published, now_utc, max(settings.days_back, 30)):
+                continue
+            engines = row.get("engines")
+            engine_str = (
+                ",".join(str(e) for e in engines[:3])
+                if isinstance(engines, list)
+                else str(row.get("engine") or "searxng")
             )
-        )
-        if len(items) >= spec.limit:
-            break
+            snippet = _clean_text(str(row.get("content") or ""), 300)
+            m_arxiv = _RE_ARXIV_ID.search(clean_url)
+            canonical_id = f"arxiv:{m_arxiv.group(1).lower()}" if m_arxiv else f"url:{clean_url.lower()}"
+            out.append(
+                RadarItem(
+                    canonical_id=canonical_id,
+                    lane="searxng",
+                    topic=spec.topic,
+                    title=title,
+                    url=clean_url,
+                    published=published,
+                    summary=snippet,
+                    source_meta=f"searxng:{engine_str}",
+                    tags=["web", spec.topic],
+                )
+            )
+            if len(out) >= spec.limit:
+                break
+        return out
+
+    items = _parse(_fetch(time_range))
+    # Many self-hosted SearXNG engines return 0 results with strict time_range filters; retry once unfiltered.
+    if not items and time_range:
+        items = _parse(_fetch(""))
     return items
 
 
@@ -326,6 +336,8 @@ def collect_github_releases(spec: QuerySpec, settings: RadarSettings, now_utc: d
 
     days_window = int(spec.extra.get("days_back") or max(settings.days_back, 30))
     include_prerelease = bool(spec.extra.get("include_prerelease", False))
+    latest_only = bool(spec.extra.get("latest_only", True))
+    max_take = 1 if latest_only else spec.limit
     items: list[RadarItem] = []
 
     for rel in rows:
@@ -359,7 +371,7 @@ def collect_github_releases(spec: QuerySpec, settings: RadarSettings, now_utc: d
                 metrics={"repo": repo, "tag": tag, "prerelease": bool(rel.get("prerelease"))},
             )
         )
-        if len(items) >= spec.limit:
+        if len(items) >= max_take:
             break
     return items
 
