@@ -189,6 +189,7 @@ def _build_scout_messages(scored_items: list[ScoredItem], settings: RadarSetting
         compact_items.append(
             {
                 "id": idx,
+                "ref": it.canonical_id,
                 "lane": it.lane,
                 "topic": it.topic,
                 "title": it.title[:140],
@@ -203,16 +204,16 @@ def _build_scout_messages(scored_items: list[ScoredItem], settings: RadarSetting
     system_prompt = (
         "You are a concise, technical AI infrastructure and local-hardware scout. "
         "Synthesize ONLY the provided JSON items into actionable engineering intelligence. "
-        "Never invent URLs, numbers, benchmarks, or item IDs. Use zero emojis. "
+        "Never invent URLs, numbers, benchmarks, refs, or item IDs. Use zero emojis. "
         "In prose fields (executive_summary, why_it_matters, rationale, next_step), always refer to items by their title or repo name, never by numeric id.\n"
         "Return strict JSON matching this schema:\n"
         "{\n"
         '  "executive_summary": "2-3 concrete sentences summarizing today\'s highest-value signals.",\n'
         '  "items": [\n'
-        '    {"id": 1, "roi_tier": "high|medium|watch", "why_it_matters": "<=160 chars", "recommended_action": "<=120 chars"}\n'
+        '    {"ref": "<exact item ref>", "roi_tier": "high|medium|watch", "why_it_matters": "<=160 chars", "recommended_action": "<=120 chars"}\n'
         "  ],\n"
         '  "upgrade_candidates": [\n'
-        '    {"id": 1, "target_tier": "tier id or runtime", "rationale": "<=160 chars", "next_step": "<=120 chars"}\n'
+        '    {"ref": "<exact item ref>", "target_tier": "tier id or runtime", "rationale": "<=160 chars", "next_step": "<=120 chars"}\n'
         "  ]\n"
         "}\n"
         "Include at most 3 items in upgrade_candidates — ONLY genuine, actionable releases or local-hardware-fitting upgrades."
@@ -370,6 +371,18 @@ def synthesize_brief(
 
     messages = _build_scout_messages(scored_items, settings)
     id_to_scored = {idx: s for idx, s in enumerate(scored_items[:20], 1)}
+    ref_to_scored = {s.item.canonical_id.lower(): s for s in scored_items[:20]}
+
+    def _resolve_entry(entry: dict[str, Any]) -> ScoredItem | None:
+        ref = str(entry.get("ref") or "").strip().lower()
+        if ref and ref in ref_to_scored:
+            return ref_to_scored[ref]
+        try:
+            item_id = int(entry.get("id"))
+        except (TypeError, ValueError):
+            return None
+        return id_to_scored.get(item_id)
+
     call_fn = completion_fn or _call_chat_completion
     errors: list[str] = []
 
@@ -393,11 +406,7 @@ def synthesize_brief(
                 for entry in raw_items:
                     if not isinstance(entry, dict):
                         continue
-                    try:
-                        item_id = int(entry.get("id"))
-                    except (TypeError, ValueError):
-                        continue
-                    scored = id_to_scored.get(item_id)
+                    scored = _resolve_entry(entry)
                     if scored is None:
                         continue
                     why = strip_emojis(str(entry.get("why_it_matters") or ""))[:200]
@@ -422,11 +431,7 @@ def synthesize_brief(
                 for entry in raw_up:
                     if not isinstance(entry, dict):
                         continue
-                    try:
-                        item_id = int(entry.get("id"))
-                    except (TypeError, ValueError):
-                        continue
-                    scored = id_to_scored.get(item_id)
+                    scored = _resolve_entry(entry)
                     if scored is None or scored.item.canonical_id in seen_up:
                         continue
                     if scored.score < (settings.high_roi_threshold - 8.0):

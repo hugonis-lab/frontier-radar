@@ -107,6 +107,15 @@ def run_radar(
                 written: Path = write_brief_atomic(settings.brief_dir, effective_date, markdown)
                 brief_path_str = str(written)
                 state.record_reported(scored, written.name, now_utc=now)
+                # Also mark evaluated overflow/repack-collapsed items so they do not resurface tomorrow.
+                reported_cids = {s.item.canonical_id for s in scored}
+                overflow_scored = [
+                    ScoredItem(item=it, score=0.0, roi_tier="watch")
+                    for it in novel_items
+                    if it.canonical_id not in reported_cids
+                ]
+                if overflow_scored:
+                    state.record_reported(overflow_scored, f"filtered:{written.name}", now_utc=now)
                 if sync_kb and settings.kb_sync_cmd:
                     kb_sync_ok, kb_sync_summary = trigger_kb_sync(settings.kb_sync_cmd)
 
