@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial `frontier-radar` daily AI, hardware, release, and research paper scout.
 - Forgejo and GitHub Actions CI workflows.
 - Unit tests for brief generation and output surface modules.
+- Root open-source community and security policies (`CONTRIBUTING.md`, `SECURITY.md`, and `CODE_OF_CONDUCT.md`).
 
 ### Fixed
 - Calibrated scoring diversity, SearXNG categories, arXiv identifier prefixes, and surface formatting.
