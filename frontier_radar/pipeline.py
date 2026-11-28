@@ -32,9 +32,14 @@ def run_radar(
     completion_fn: Any = None,
 ) -> RunReport:
     """Execute one bounded, read-only daily Frontier Radar run."""
-    now = now_utc or datetime.now(UTC)
+    if now_utc is None:
+        now = datetime.now(UTC)
+    elif now_utc.tzinfo is None:
+        now = now_utc.replace(tzinfo=UTC)
+    else:
+        now = now_utc.astimezone(UTC)
     started_iso = now.replace(microsecond=0).isoformat()
-    effective_date = run_date or datetime.now().astimezone().strftime("%Y-%m-%d")
+    effective_date = run_date or now.strftime("%Y-%m-%d")
 
     # 1. Collect concurrently across configured read-only lanes
     if collector_fn is not None:
@@ -139,7 +144,8 @@ def run_radar(
         else:
             surface_skipped = "disabled by --no-surface"
 
-        finished_iso = datetime.now(UTC).replace(microsecond=0).isoformat()
+        finished_now = now if now_utc is not None else datetime.now(UTC)
+        finished_iso = finished_now.replace(microsecond=0).isoformat()
         report = RunReport(
             run_date=effective_date,
             started_at=started_iso,

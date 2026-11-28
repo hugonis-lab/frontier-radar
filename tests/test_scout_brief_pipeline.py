@@ -6,11 +6,12 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, timezone, UTC
 from pathlib import Path
 
 from frontier_radar.cli import main as cli_main
 from frontier_radar.config import load_settings
+from frontier_radar.dedupe import RadarStateStore
 from frontier_radar.models import RadarItem
 from frontier_radar.pipeline import run_radar
 from frontier_radar.scout import resolve_llm_endpoints, strip_emojis, synthesize_brief
@@ -217,6 +218,92 @@ class ScoutAndPipelineTests(unittest.TestCase):
         self.assertEqual(r2.brief_path, "")
         self.assertEqual(r2.surfaced_ids, [])
         self.assertEqual(len(marker_file.read_text(encoding="utf-8").splitlines()), 1)
+
+    def test_run_radar_derives_deterministic_utc_date_and_timestamps_near_midnight(self) -> None:
+        env = {
+            "HOME": str(self.root),
+            "XDG_STATE_HOME": str(self.root / "state"),
+            "FRONTIER_RADAR_BRIEF_DIR": str(self.root / "radar"),
+            "FRONTIER_RADAR_KB_DB_PATH": "off",
+            "FRONTIER_RADAR_LLM_PROFILE": "off",
+            "FRONTIER_RADAR_LLM_FALLBACK_PROFILE": "off",
+        }
+        settings = load_settings(config_path=self.root / "none.json", env=env)
+        sample = self._sample_items()
+
+        def fake_collector(_settings, *, lanes=None, now_utc=None):
+            return list(sample), {"github_releases": 1, "huggingface": 1, "arxiv": 1}, {}
+
+        # Just after UTC midnight (still previous day in UTC-6 local time)
+        after_midnight_utc = datetime(2026, 11, 29, 0, 15, 30, 500000, tzinfo=UTC)
+        r_after = run_radar(
+            settings,
+            use_llm=False,
+            sync_kb=False,
+            enable_surface=False,
+            now_utc=after_midnight_utc,
+            collector_fn=fake_collector,
+        )
+        self.assertEqual(r_after.run_date, "2026-11-29")
+        self.assertEqual(r_after.started_at, "2026-11-29T00:15:30+00:00")
+        self.assertEqual(r_after.finished_at, "2026-11-29T00:15:30+00:00")
+        self.assertEqual(Path(r_after.brief_path).name, "2026-11-29-frontier-radar.md")
+        self.assertIn("date: 2026-11-29", Path(r_after.brief_path).read_text(encoding="utf-8"))
+
+        with RadarStateStore(settings.state_db_path) as state:
+            runs = state.recent_runs(limit=1)
+        self.assertEqual(runs[0]["run_date"], "2026-11-29")
+        self.assertEqual(runs[0]["started_at"], "2026-11-29T00:15:30+00:00")
+        self.assertEqual(runs[0]["finished_at"], "2026-11-29T00:15:30+00:00")
+
+        # Just before UTC midnight (next day in positive-offset timezones)
+        before_midnight_utc = datetime(2026, 11, 28, 23, 59, 59, tzinfo=UTC)
+        r_before = run_radar(
+            settings,
+            dry_run=True,
+            use_llm=False,
+            sync_kb=False,
+            enable_surface=False,
+            include_seen=True,
+            now_utc=before_midnight_utc,
+            collector_fn=fake_collector,
+        )
+        self.assertEqual(r_before.run_date, "2026-11-28")
+        self.assertEqual(r_before.started_at, "2026-11-28T23:59:59+00:00")
+        self.assertEqual(r_before.finished_at, "2026-11-28T23:59:59+00:00")
+        self.assertEqual(Path(r_before.brief_path).name, "2026-11-28-frontier-radar.md")
+
+        # Non-UTC offset crossing midnight normalizes to UTC date and ISO timestamps
+        cst_late_evening = datetime(2026, 11, 28, 22, 30, 0, tzinfo=timezone(timedelta(hours=-6)))
+        r_offset = run_radar(
+            settings,
+            dry_run=True,
+            use_llm=False,
+            sync_kb=False,
+            enable_surface=False,
+            include_seen=True,
+            now_utc=cst_late_evening,
+            collector_fn=fake_collector,
+        )
+        self.assertEqual(r_offset.run_date, "2026-11-29")
+        self.assertEqual(r_offset.started_at, "2026-11-29T04:30:00+00:00")
+        self.assertEqual(r_offset.finished_at, "2026-11-29T04:30:00+00:00")
+
+        # Explicit run_date still overrides the UTC-derived date
+        r_override = run_radar(
+            settings,
+            dry_run=True,
+            use_llm=False,
+            sync_kb=False,
+            enable_surface=False,
+            include_seen=True,
+            run_date="2026-11-27",
+            now_utc=after_midnight_utc,
+            collector_fn=fake_collector,
+        )
+        self.assertEqual(r_override.run_date, "2026-11-27")
+        self.assertEqual(r_override.started_at, "2026-11-29T00:15:30+00:00")
+        self.assertEqual(Path(r_override.brief_path).name, "2026-11-27-frontier-radar.md")
 
     def test_cli_init_config_and_status(self) -> None:
         from unittest import mock
