@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +24,7 @@ def write_radar_panel(
     now_utc: datetime | None = None,
 ) -> Path:
     """Atomically publish a calm read-first status panel (zero emojis, panel.schema.json compliant)."""
-    now = now_utc or datetime.now(timezone.utc)
+    now = now_utc or datetime.now(UTC)
     updated_iso = now.replace(microsecond=0).isoformat()
 
     if report.high_roi_count > 0:

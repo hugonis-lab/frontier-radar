@@ -6,7 +6,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from unittest import mock
 
@@ -31,7 +31,7 @@ class CollectorParsingTests(unittest.TestCase):
             config_path=root / "missing.json",
             env={"HOME": str(root), "XDG_STATE_HOME": str(root / "state")},
         )
-        self.now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -60,7 +60,7 @@ class CollectorParsingTests(unittest.TestCase):
         self.assertEqual(items[0].published, "2026-11-23")
 
     def test_arxiv_filters_old_entries_and_normalizes_id(self) -> None:
-        atom = """<?xml version="1.0" encoding="UTF-8"?>
+        atom = b"""<?xml version="1.0" encoding="UTF-8"?>
         <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
           <entry>
             <id>http://arxiv.org/abs/2611.12345v2</id>
@@ -78,7 +78,7 @@ class CollectorParsingTests(unittest.TestCase):
             <arxiv:primary_category term="cs.CL"/>
           </entry>
         </feed>
-        """.encode("utf-8")
+        """
         spec = QuerySpec(lane="arxiv", query="NVFP4", topic="papers_quant", limit=5)
         with mock.patch(
             "frontier_radar.collectors.public_http_get",
@@ -215,7 +215,7 @@ class DedupeAndScoringTests(unittest.TestCase):
             self.assertEqual(kb.find_match(old_hf), "research/a.md")
 
             # Verify SQLite state store reporting & cooldown tracking
-            now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+            now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
             with RadarStateStore(root / "state.db") as st:
                 self.assertEqual(st.is_previously_reported(new_rel), "")
                 self.assertTrue(st.can_surface(new_rel.canonical_id, 14, now_utc=now))
@@ -223,14 +223,14 @@ class DedupeAndScoringTests(unittest.TestCase):
                 self.assertEqual(st.is_previously_reported(new_rel), "2026-11-24-frontier-radar.md")
                 st.mark_surfaced([new_rel.canonical_id], now_utc=now)
                 self.assertFalse(st.can_surface(new_rel.canonical_id, 14, now_utc=now))
-                later = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+                later = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
                 self.assertTrue(st.can_surface(new_rel.canonical_id, 14, now_utc=later))
 
     def test_scoring_prioritizes_fresh_releases_and_16gb_models(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             settings = load_settings(config_path=root / "none.json", env={"HOME": str(root)})
-            now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+            now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
             items = [
                 RadarItem(
                     canonical_id="ghrel:vllm-project/vllm@v0.35.0",

@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -94,7 +94,7 @@ class WriteRadarPanelTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.now = datetime(2026, 11, 24, 12, 0, 0, microsecond=123456, tzinfo=timezone.utc)
+        self.now = datetime(2026, 11, 24, 12, 0, 0, microsecond=123456, tzinfo=UTC)
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -251,26 +251,26 @@ class WriteRadarPanelTests(unittest.TestCase):
         write_radar_panel(panel_path, report, [], curated_upgrades=curated, now_utc=self.now)
         data = json.loads(panel_path.read_text(encoding="utf-8"))
         md = data["markdown"]
-        bullet_lines = [l for l in md.splitlines() if l.startswith("- **[")]
+        bullet_lines = [line for line in md.splitlines() if line.startswith("- **[")]
         self.assertEqual(len(bullet_lines), 3)
         self.assertNotIn(ROCKET, md)
         # 120-char truncation of rationale
-        for l in bullet_lines:
-            rationale = l.split("): ", 1)[1]
+        for line in bullet_lines:
+            rationale = line.split("): ", 1)[1]
             self.assertEqual(len(rationale), 120)
 
         # Also verify 3-item cap for high_candidates and top_candidates
         high_five = [_scored(f"h{i}", score=90.0, title=f"H{i}", why_it_matters="w" * 150) for i in range(5)]
         write_radar_panel(panel_path, report, high_five, now_utc=self.now)
         md_high = json.loads(panel_path.read_text(encoding="utf-8"))["markdown"]
-        high_bullets = [l for l in md_high.splitlines() if l.startswith("- **[")]
+        high_bullets = [line for line in md_high.splitlines() if line.startswith("- **[")]
         self.assertEqual(len(high_bullets), 3)
         self.assertEqual(len(high_bullets[0].split("): ", 1)[1]), 120)
 
         top_five = [{"title": f"T{i}", "url": f"https://example.com/t{i}", "score": 70} for i in range(5)]
         write_radar_panel(panel_path, _report(top_candidates=top_five), [], now_utc=self.now)
         md_top = json.loads(panel_path.read_text(encoding="utf-8"))["markdown"]
-        top_bullets = [l for l in md_top.splitlines() if l.startswith("- [")]
+        top_bullets = [line for line in md_top.splitlines() if line.startswith("- [")]
         self.assertEqual(len(top_bullets), 3)
 
 
@@ -279,7 +279,7 @@ class SelectSurfaceableCandidatesTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.state = RadarStateStore(self.root / "state.db")
-        self.now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
 
     def tearDown(self) -> None:
         self.state.close()

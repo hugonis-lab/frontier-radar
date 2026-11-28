@@ -17,7 +17,8 @@ import ssl
 import urllib.parse
 import zlib
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any
+from collections.abc import Callable, Sequence
 
 MAX_REDIRECTS = 5
 MAX_RESPONSE_BYTES = 1024 * 1024  # 1 MiB cap per read-only API call
@@ -290,12 +291,13 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
     def __init__(self, host: str, pinned_ip: str, port: int, timeout: float) -> None:
         ctx = ssl.create_default_context()
         super().__init__(host, port=port, timeout=timeout, context=ctx)
+        self._tls_context = ctx
         self._pinned_ip = pinned_ip
         self._sni_host = host
 
     def connect(self) -> None:
         raw_sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
-        self.sock = self._context.wrap_socket(raw_sock, server_hostname=self._sni_host)
+        self.sock = self._tls_context.wrap_socket(raw_sock, server_hostname=self._sni_host)
 
 
 def _default_connection_factory(

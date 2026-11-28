@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +32,7 @@ def run_radar(
     completion_fn: Any = None,
 ) -> RunReport:
     """Execute one bounded, read-only daily Frontier Radar run."""
-    now = now_utc or datetime.now(timezone.utc)
+    now = now_utc or datetime.now(UTC)
     started_iso = now.replace(microsecond=0).isoformat()
     effective_date = run_date or datetime.now().astimezone().strftime("%Y-%m-%d")
 
@@ -139,7 +139,7 @@ def run_radar(
         else:
             surface_skipped = "disabled by --no-surface"
 
-        finished_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        finished_iso = datetime.now(UTC).replace(microsecond=0).isoformat()
         report = RunReport(
             run_date=effective_date,
             started_at=started_iso,

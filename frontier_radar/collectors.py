@@ -7,8 +7,9 @@ import json
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from datetime import datetime, timedelta, UTC
+from typing import Any
+from collections.abc import Callable
 
 from .config import RadarSettings
 from .models import QuerySpec, RadarItem
@@ -50,7 +51,7 @@ def _is_within_days(date_str: str, now_utc: datetime, days_back: int) -> bool:
     if not date_str:
         return True
     try:
-        dt = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        dt = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=UTC)
     except ValueError:
         return True
     cutoff = now_utc - timedelta(days=max(1, int(days_back)))
@@ -59,7 +60,8 @@ def _is_within_days(date_str: str, now_utc: datetime, days_back: int) -> bool:
 
 def collect_searxng(spec: QuerySpec, settings: RadarSettings, now_utc: datetime) -> list[RadarItem]:
     """Query loopback SearXNG JSON API with strict URL hygiene filtering."""
-    if not settings.search_url:
+    search_url = settings.search_url
+    if not search_url:
         return []
     hygiene_err = check_outbound_hygiene(spec.query, context="searxng query")
     if hygiene_err:
@@ -74,7 +76,7 @@ def collect_searxng(spec: QuerySpec, settings: RadarSettings, now_utc: datetime)
             params["time_range"] = tr
         if categories:
             params["categories"] = categories
-        url = f"{settings.search_url.rstrip('/')}/search?{urllib.parse.urlencode(params)}"
+        url = f"{search_url.rstrip('/')}/search?{urllib.parse.urlencode(params)}"
         status, reason, body = loopback_http_get(url, timeout_sec=settings.http_timeout)
         if status >= 400:
             raise RuntimeError(f"SearXNG returned HTTP {status} {reason}".strip())
@@ -465,11 +467,13 @@ def collect_npm_releases(spec: QuerySpec, settings: RadarSettings, now_utc: date
     data = json.loads(body.decode("utf-8", errors="replace"))
     if not isinstance(data, dict):
         return []
-    dist_tags = data.get("dist-tags") if isinstance(data.get("dist-tags"), dict) else {}
+    dist_tags_raw = data.get("dist-tags")
+    dist_tags = dist_tags_raw if isinstance(dist_tags_raw, dict) else {}
     latest = str(dist_tags.get("latest") or "").strip()
     if not latest:
         return []
-    times = data.get("time") if isinstance(data.get("time"), dict) else {}
+    times_raw = data.get("time")
+    times = times_raw if isinstance(times_raw, dict) else {}
     published = _extract_date(str(times.get(latest) or times.get("modified") or ""))
     days_window = int(spec.extra.get("days_back") or max(settings.days_back, 30))
     if published and not _is_within_days(published, now_utc, days_window):
@@ -515,11 +519,13 @@ def collect_pypi_releases(spec: QuerySpec, settings: RadarSettings, now_utc: dat
     data = json.loads(body.decode("utf-8", errors="replace"))
     if not isinstance(data, dict):
         return []
-    info = data.get("info") if isinstance(data.get("info"), dict) else {}
+    info_raw = data.get("info")
+    info = info_raw if isinstance(info_raw, dict) else {}
     ver = str(info.get("version") or "").strip()
     if not ver:
         return []
-    urls = data.get("urls") if isinstance(data.get("urls"), list) else []
+    urls_raw = data.get("urls")
+    urls = urls_raw if isinstance(urls_raw, list) else []
     upload_time = ""
     for u in urls:
         if isinstance(u, dict) and u.get("upload_time_iso_8601"):
@@ -566,7 +572,7 @@ def collect_all(
     now_utc: datetime | None = None,
 ) -> tuple[list[RadarItem], dict[str, int], dict[str, list[str]]]:
     """Execute configured collector specs concurrently with per-lane error isolation."""
-    now = now_utc or datetime.now(timezone.utc)
+    now = now_utc or datetime.now(UTC)
     selected_specs = [
         spec
         for spec in settings.queries

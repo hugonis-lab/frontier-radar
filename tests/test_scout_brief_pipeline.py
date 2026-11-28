@@ -6,7 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from frontier_radar.cli import main as cli_main
@@ -21,7 +21,7 @@ class ScoutAndPipelineTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
 
     def tearDown(self) -> None:
         self.tmp.cleanup()

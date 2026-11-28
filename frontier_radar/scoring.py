@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from .config import RadarSettings
 from .models import RadarItem, ScoredItem
@@ -39,7 +39,7 @@ def _age_days(date_str: str, now_utc: datetime) -> float | None:
     if not date_str:
         return None
     try:
-        dt = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        dt = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=UTC)
     except ValueError:
         return None
     return max(0.0, (now_utc - dt).total_seconds() / 86400.0)
@@ -52,7 +52,7 @@ def score_item(
     now_utc: datetime | None = None,
 ) -> ScoredItem:
     """Compute a transparent 0-100 deterministic ROI score with clean separation across lanes."""
-    now = now_utc or datetime.now(timezone.utc)
+    now = now_utc or datetime.now(UTC)
     score = _LANE_BASE_SCORE.get(item.lane, 35.0)
     reasons: list[str] = [f"lane:{item.lane}"]
 
@@ -138,7 +138,7 @@ def rank_items(
     max_per_model_family: int = 2,
 ) -> list[ScoredItem]:
     """Score and rank novel items while preventing repack floods and preserving cross-lane diversity."""
-    now = now_utc or datetime.now(timezone.utc)
+    now = now_utc or datetime.now(UTC)
     scored = [score_item(it, settings, now_utc=now) for it in items]
     scored.sort(
         key=lambda s: (

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import Any
 
@@ -150,7 +150,7 @@ class RadarStateStore:
         return ""
 
     def can_surface(self, canonical_id: str, cooldown_days: int, now_utc: datetime | None = None) -> bool:
-        now = now_utc or datetime.now(timezone.utc)
+        now = now_utc or datetime.now(UTC)
         row = self._con.execute(
             "SELECT surfaced_at FROM seen_items WHERE canonical_id = ?",
             (canonical_id.lower(),),
@@ -160,7 +160,7 @@ class RadarStateStore:
         try:
             last = datetime.fromisoformat(str(row["surfaced_at"]))
             if last.tzinfo is None:
-                last = last.replace(tzinfo=timezone.utc)
+                last = last.replace(tzinfo=UTC)
         except ValueError:
             return True
         return (now - last) >= timedelta(days=max(1, int(cooldown_days)))
@@ -172,7 +172,7 @@ class RadarStateStore:
         *,
         now_utc: datetime | None = None,
     ) -> None:
-        now_iso = (now_utc or datetime.now(timezone.utc)).replace(microsecond=0).isoformat()
+        now_iso = (now_utc or datetime.now(UTC)).replace(microsecond=0).isoformat()
         for s in scored_items:
             it = s.item
             cid = it.canonical_id.lower()
@@ -199,7 +199,7 @@ class RadarStateStore:
     def mark_surfaced(self, canonical_ids: list[str], *, now_utc: datetime | None = None) -> None:
         if not canonical_ids:
             return
-        now_iso = (now_utc or datetime.now(timezone.utc)).replace(microsecond=0).isoformat()
+        now_iso = (now_utc or datetime.now(UTC)).replace(microsecond=0).isoformat()
         for cid in canonical_ids:
             self._con.execute(
                 """

@@ -109,7 +109,7 @@ class RenderBriefMarkdownTests(BriefTestBase):
         self.assertEqual(lines[1], "date: 2026-11-24")
         self.assertEqual(lines[2], "status: active")
         self.assertIn("tags: [radar, frontier-ai, hardware, tier_24gb, local_models]", out)
-        summary_line = next(l for l in lines if l.startswith("summary: "))
+        summary_line = next(line for line in lines if line.startswith("summary: "))
         self.assertTrue(summary_line.startswith('summary: "') and summary_line.endswith('"'))
         content = summary_line[len('summary: "'):-1]
         self.assertNotIn('"', content)
@@ -128,7 +128,7 @@ class RenderBriefMarkdownTests(BriefTestBase):
         scored = [self._scored("a", "local_models")]
         synthesis = self._synthesis(executive_summary="a" * 300)
         out = self._render(scored, synthesis, settings)
-        summary_line = next(l for l in out.splitlines() if l.startswith("summary: "))
+        summary_line = next(line for line in out.splitlines() if line.startswith("summary: "))
         content = summary_line[len('summary: "'):-1]
         self.assertEqual(len(content), 220)
 
@@ -145,7 +145,7 @@ class RenderBriefMarkdownTests(BriefTestBase):
         ]
         synthesis = self._synthesis()
         out = self._render(scored, synthesis, settings)
-        tags_line = next(l for l in out.splitlines() if l.startswith("tags: "))
+        tags_line = next(line for line in out.splitlines() if line.startswith("tags: "))
         tags = tags_line[len("tags: ["):-1].split(", ")
         self.assertEqual(tags[:3], ["radar", "frontier-ai", "hardware"])
         self.assertEqual(tags[3], "tier_16gb")  # single entry, skipping base-colliding "hardware"
@@ -181,9 +181,9 @@ class RenderBriefMarkdownTests(BriefTestBase):
             out,
         )
         self.assertIn("| No URL Candidate | `` | 80 |  |  |", out)
-        table_lines = [l for l in out.splitlines() if l.startswith("| ")]
-        for l in table_lines[2:]:
-            self.assertNotIn(ROCKET, l)
+        table_lines = [line for line in out.splitlines() if line.startswith("| ")]
+        for line in table_lines[2:]:
+            self.assertNotIn(ROCKET, line)
 
     def test_high_roi_table_omitted_when_empty(self) -> None:
         settings = self._settings()
@@ -286,7 +286,7 @@ class RenderBriefMarkdownTests(BriefTestBase):
         synthesis = self._synthesis(error=err)
         out = self._render(scored, synthesis, settings, lane_counts={})
         self.assertIn("- **Collector lanes**: `none`", out)
-        note_line = next(l for l in out.splitlines() if "Scout fallback note" in l)
+        note_line = next(line for line in out.splitlines() if "Scout fallback note" in line)
         self.assertNotIn(ROCKET, note_line)
         note_content = note_line.split("`")[1]
         self.assertEqual(len(note_content), 240)

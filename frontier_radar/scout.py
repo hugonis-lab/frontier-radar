@@ -118,6 +118,8 @@ def resolve_llm_endpoints(settings: RadarSettings) -> list[LLMEndpoint]:
             allowed = [str(x).lower() for x in supported_efforts]
             if effort.lower() not in allowed:
                 effort = allowed[0]
+        temp_raw = cfg.get("temperature")
+        top_p_raw = cfg.get("top_p")
         _add(
             LLMEndpoint(
                 profile_name=canon_name,
@@ -125,8 +127,8 @@ def resolve_llm_endpoints(settings: RadarSettings) -> list[LLMEndpoint]:
                 model=model,
                 api_key=str(cfg.get("api_key") or settings.llm_api_key or ""),
                 effort=effort,
-                temperature=float(cfg.get("temperature") if cfg.get("temperature") is not None else 0.3),
-                top_p=float(cfg.get("top_p") if cfg.get("top_p") is not None else 0.95),
+                temperature=float(temp_raw) if temp_raw is not None else 0.3,
+                top_p=float(top_p_raw) if top_p_raw is not None else 0.95,
                 max_tokens=min(settings.llm_max_tokens, int(cfg.get("max_tokens") or settings.llm_max_tokens)),
             )
         )
@@ -377,8 +379,11 @@ def synthesize_brief(
         ref = str(entry.get("ref") or "").strip().lower()
         if ref and ref in ref_to_scored:
             return ref_to_scored[ref]
+        raw_id = entry.get("id")
+        if raw_id is None:
+            return None
         try:
-            item_id = int(entry.get("id"))
+            item_id = int(raw_id)
         except (TypeError, ValueError):
             return None
         return id_to_scored.get(item_id)

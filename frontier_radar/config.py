@@ -14,6 +14,7 @@ import json
 import os
 import shlex
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -31,25 +32,25 @@ DEFAULT_SURFACE_COOLDOWN_DAYS = 14
 DEFAULT_MAX_SURFACE_ITEMS = 3
 
 
-def xdg_config_home(env: dict[str, str] | None = None) -> Path:
+def xdg_config_home(env: Mapping[str, str] | None = None) -> Path:
     e = env if env is not None else os.environ
     raw = (e.get("XDG_CONFIG_HOME") or "").strip()
     if raw:
         return Path(raw).expanduser()
-    home = Path((e.get("HOME") or str(Path.home()))).expanduser()
+    home = Path(e.get("HOME") or str(Path.home())).expanduser()
     return home / ".config"
 
 
-def xdg_state_home(env: dict[str, str] | None = None) -> Path:
+def xdg_state_home(env: Mapping[str, str] | None = None) -> Path:
     e = env if env is not None else os.environ
     raw = (e.get("XDG_STATE_HOME") or "").strip()
     if raw:
         return Path(raw).expanduser()
-    home = Path((e.get("HOME") or str(Path.home()))).expanduser()
+    home = Path(e.get("HOME") or str(Path.home())).expanduser()
     return home / ".local" / "state"
 
 
-def default_config_path(env: dict[str, str] | None = None) -> Path:
+def default_config_path(env: Mapping[str, str] | None = None) -> Path:
     e = env if env is not None else os.environ
     raw = (e.get("FRONTIER_RADAR_CONFIG") or "").strip()
     if raw:
@@ -311,7 +312,8 @@ def _parse_queries(raw: Any) -> list[QuerySpec]:
             limit = max(1, min(30, int(entry.get("limit") or 8)))
         except (TypeError, ValueError):
             limit = 8
-        extra = entry.get("extra") if isinstance(entry.get("extra"), dict) else {}
+        extra_raw = entry.get("extra")
+        extra = extra_raw if isinstance(extra_raw, dict) else {}
         specs.append(QuerySpec(lane=lane, query=query, topic=topic, limit=limit, extra=dict(extra)))
     return specs or default_queries()
 
@@ -330,13 +332,13 @@ def _expand_path(raw: str, env: dict[str, str]) -> Path:
 def load_settings(
     *,
     config_path: Path | None = None,
-    env: dict[str, str] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> RadarSettings:
     """Resolve runtime settings from env, local JSON config, and portable defaults."""
     e = dict(os.environ) if env is None else dict(env)
     cfg_path = config_path if config_path is not None else default_config_path(e)
     local = _load_json_file(cfg_path)
-    home = Path((e.get("HOME") or str(Path.home()))).expanduser()
+    home = Path(e.get("HOME") or str(Path.home())).expanduser()
 
     def _pick_str(key: str, env_names: tuple[str, ...], default: str = "") -> str:
         for env_name in env_names:
