@@ -120,7 +120,6 @@ def _cmd_check(args: argparse.Namespace) -> int:
     settings = load_settings(config_path=cfg_path)
     checks: dict[str, dict[str, Any]] = {}
 
-    # 1. SearXNG loopback health
     if settings.search_url:
         try:
             st, reason, _body = loopback_http_get(f"{settings.search_url}/healthz", timeout_sec=5.0)
@@ -130,21 +129,18 @@ def _cmd_check(args: argparse.Namespace) -> int:
     else:
         checks["searxng"] = {"ok": True, "detail": "disabled"}
 
-    # 2. Local LLM scout resolution
     endpoints = resolve_llm_endpoints(settings)
     checks["llm_scout"] = {
         "ok": True,
         "detail": ", ".join(f"{e.profile_name}({e.model})" for e in endpoints) or "deterministic fallback only",
     }
 
-    # 3. KB dedupe readability
     kb = VegaKBDeduplicator(settings.kb_db_path)
     checks["kb_dedupe"] = {
         "ok": settings.kb_db_path is None or settings.kb_db_path.is_file(),
         "detail": f"{kb.doc_count} docs readable" if settings.kb_db_path and settings.kb_db_path.is_file() else "kb db missing or disabled",
     }
 
-    # 4. Registered lanes
     unknown = sorted({q.lane for q in settings.queries if q.lane not in COLLECTOR_REGISTRY})
     checks["lanes"] = {
         "ok": not unknown,

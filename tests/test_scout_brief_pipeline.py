@@ -190,7 +190,6 @@ class ScoutAndPipelineTests(unittest.TestCase):
         def fake_collector(_settings, *, lanes=None, now_utc=None):
             return list(sample), {"github_releases": 1, "huggingface": 1, "arxiv": 1}, {}
 
-        # Run 1: novel items written, KB sync triggered, panel written, high-ROI surfaced
         r1 = run_radar(settings, use_llm=False, run_date="2026-11-24", now_utc=self.now, collector_fn=fake_collector)
         self.assertEqual(r1.novel_count, 3)
         self.assertGreaterEqual(r1.high_roi_count, 1)
@@ -211,7 +210,6 @@ class ScoutAndPipelineTests(unittest.TestCase):
         self.assertIn("markdown", panel_data)
         self.assertIn("metrics", panel_data)
 
-        # Run 2 (same items next day): 100% deduplicated, zero spam surface calls, no empty brief written
         r2 = run_radar(settings, use_llm=False, run_date="2026-11-25", now_utc=self.now, collector_fn=fake_collector)
         self.assertEqual(r2.novel_count, 0)
         self.assertEqual(r2.deduped_state, 3)
@@ -234,7 +232,6 @@ class ScoutAndPipelineTests(unittest.TestCase):
         def fake_collector(_settings, *, lanes=None, now_utc=None):
             return list(sample), {"github_releases": 1, "huggingface": 1, "arxiv": 1}, {}
 
-        # Just after UTC midnight (still previous day in UTC-6 local time)
         after_midnight_utc = datetime(2026, 11, 29, 0, 15, 30, 500000, tzinfo=UTC)
         r_after = run_radar(
             settings,
@@ -256,7 +253,6 @@ class ScoutAndPipelineTests(unittest.TestCase):
         self.assertEqual(runs[0]["started_at"], "2026-11-29T00:15:30+00:00")
         self.assertEqual(runs[0]["finished_at"], "2026-11-29T00:15:30+00:00")
 
-        # Just before UTC midnight (next day in positive-offset timezones)
         before_midnight_utc = datetime(2026, 11, 28, 23, 59, 59, tzinfo=UTC)
         r_before = run_radar(
             settings,
@@ -273,7 +269,6 @@ class ScoutAndPipelineTests(unittest.TestCase):
         self.assertEqual(r_before.finished_at, "2026-11-28T23:59:59+00:00")
         self.assertEqual(Path(r_before.brief_path).name, "2026-11-28-frontier-radar.md")
 
-        # Non-UTC offset crossing midnight normalizes to UTC date and ISO timestamps
         cst_late_evening = datetime(2026, 11, 28, 22, 30, 0, tzinfo=timezone(timedelta(hours=-6)))
         r_offset = run_radar(
             settings,
@@ -289,7 +284,6 @@ class ScoutAndPipelineTests(unittest.TestCase):
         self.assertEqual(r_offset.started_at, "2026-11-29T04:30:00+00:00")
         self.assertEqual(r_offset.finished_at, "2026-11-29T04:30:00+00:00")
 
-        # Explicit run_date still overrides the UTC-derived date
         r_override = run_radar(
             settings,
             dry_run=True,

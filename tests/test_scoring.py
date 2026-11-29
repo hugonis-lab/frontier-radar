@@ -54,7 +54,6 @@ class ScoringTests(unittest.TestCase):
         settings = _make_settings(high_roi_threshold=78.0, watchlist_keywords=["vllm", "nvfp4"])
         now = datetime(2026, 11, 29, 0, 0, tzinfo=UTC)
 
-        # 10-day-old release with stars and prerelease penalty
         rel = _make_item(
             published="2026-11-19",
             metrics={"stars": 1500, "prerelease": True},
@@ -65,7 +64,6 @@ class ScoringTests(unittest.TestCase):
         self.assertIn("fits:tier_24gb", scored_rel.score_reasons)
         self.assertIn("prerelease", scored_rel.score_reasons)
 
-        # Dual-only hardware fit with watchlist keyword -> medium tier
         dual = _make_item(
             lane="huggingface",
             topic="local_models",
@@ -80,7 +78,6 @@ class ScoringTests(unittest.TestCase):
         self.assertIn("fits:tier_24gb:dual", scored_dual.score_reasons)
         self.assertEqual(scored_dual.roi_tier, "medium")
 
-        # Unknown VRAM + low traction HuggingFace item drops into watch tier
         cold_hf = _make_item(
             lane="huggingface",
             topic="local_models",
@@ -97,7 +94,6 @@ class ScoringTests(unittest.TestCase):
     def test_rank_items_backfills_from_overflow_and_respects_max_items(self) -> None:
         settings = _make_settings()
         now = datetime(2026, 11, 29, 0, 0, tzinfo=UTC)
-        # 12 release items exceed the per-topic cap (8), exercising overflow backfill and break.
         items = [
             _make_item(
                 canonical_id=f"gh:org/tool:v1.{i}.0",

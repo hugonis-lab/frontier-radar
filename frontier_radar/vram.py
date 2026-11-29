@@ -77,7 +77,6 @@ def estimate_model_vram_gb(
     hint_text = f"{model_id} {tag_str}"
     is_four_bit = bool(_FOUR_BIT_MARKERS.search(hint_text))
 
-    # 1. Exact HuggingFace safetensors parameter breakdown
     if isinstance(safetensors, dict):
         params = safetensors.get("parameters")
         if isinstance(params, dict) and params:
@@ -111,7 +110,6 @@ def estimate_model_vram_gb(
             bpp, _ = _quant_bytes_per_param(hint_text)
             return round((total_params * bpp) / _GIB, 2), "safetensors_total"
 
-    # 2. HuggingFace GGUF metadata
     if isinstance(gguf, dict):
         total_raw = gguf.get("total")
         try:
@@ -122,7 +120,6 @@ def estimate_model_vram_gb(
             bpp, _ = _quant_bytes_per_param(hint_text)
             return round((total_params * bpp) / _GIB, 2), "gguf"
 
-    # 3. Name + tag parameter heuristic (e.g. "Qwen3-14B-AWQ", "8x7B-GGUF")
     params_b: float | None = None
     m_moe = _RE_MOE_PARAMS.search(model_id)
     if m_moe:

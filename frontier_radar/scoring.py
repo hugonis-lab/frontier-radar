@@ -56,7 +56,6 @@ def score_item(
     score = _LANE_BASE_SCORE.get(item.lane, 35.0)
     reasons: list[str] = [f"lane:{item.lane}"]
 
-    # 1. Recency boost
     age = _age_days(item.published, now)
     if age is not None:
         if age <= 2.5:
@@ -71,7 +70,6 @@ def score_item(
         else:
             score -= min(14.0, (age - 14.0) * 0.45)
 
-    # 2. Local hardware tier fit
     if item.matched_tiers:
         single_fits = [t for t in item.matched_tiers if ":dual" not in t]
         if len(single_fits) >= 2:
@@ -86,7 +84,6 @@ def score_item(
     elif item.lane == "huggingface" and item.vram_gb is None:
         score -= 5.0
 
-    # 3. Watchlist keyword alignment
     haystack = f"{item.title} {item.summary} {' '.join(item.tags)}".lower()
     matched_kw = [kw for kw in settings.watchlist_keywords if kw.lower() in haystack]
     if matched_kw:
@@ -94,7 +91,6 @@ def score_item(
         score += kw_boost
         reasons.append(f"watch:{','.join(matched_kw[:3])}")
 
-    # 4. Community traction (log scale + low-traction guard on community HF repacks)
     likes = int(item.metrics.get("likes") or 0)
     downloads = int(item.metrics.get("downloads") or 0)
     stars = int(item.metrics.get("stars") or 0)
@@ -108,7 +104,6 @@ def score_item(
         score -= 14.0
         reasons.append("low_traction")
 
-    # 5. Penalize prereleases slightly
     if item.metrics.get("prerelease"):
         score -= 6.0
         reasons.append("prerelease")

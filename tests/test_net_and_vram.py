@@ -71,7 +71,6 @@ class NetSafetyTests(unittest.TestCase):
 class VramAndConfigTests(unittest.TestCase):
     def test_safetensors_vram_estimation_and_tier_classification(self) -> None:
         tiers = default_hardware_tiers()
-        # 26.4B mixed precision (BF16 + F8 + packed U8 NVFP4)
         st = {
             "parameters": {
                 "F32": 250_000,
@@ -111,7 +110,6 @@ class VramAndConfigTests(unittest.TestCase):
     def test_vram_estimation_covers_safetensors_total_gguf_moe_and_fallbacks(self) -> None:
         from frontier_radar.models import HardwareTier
 
-        # Invalid/zero parameters ignored; packed I32 4-bit uses 4 bytes per element.
         st_i32 = {
             "parameters": {"BAD": "not-a-number", "F16": 0, "I32": 1_000_000_000},
         }
@@ -119,7 +117,6 @@ class VramAndConfigTests(unittest.TestCase):
         self.assertEqual(src_i32, "safetensors")
         self.assertIsNotNone(vram_i32)
 
-        # Fallback to safetensors.total when parameters dict is absent or empty.
         vram_st_total, src_st_total = estimate_model_vram_gb(
             "org/Model-Plain",
             safetensors={"parameters": {}, "total": 8_000_000_000},
@@ -128,7 +125,6 @@ class VramAndConfigTests(unittest.TestCase):
         assert vram_st_total is not None
         self.assertGreater(vram_st_total, 14.0)
 
-        # Non-numeric safetensors.total falls through cleanly to gguf metadata.
         vram_gguf, src_gguf = estimate_model_vram_gb(
             "org/Model-GGUF",
             tags=["gguf"],
@@ -139,7 +135,6 @@ class VramAndConfigTests(unittest.TestCase):
         assert vram_gguf is not None
         self.assertLess(vram_gguf, 6.0)
 
-        # Invalid gguf total falls through to MoE name heuristic.
         vram_moe, src_moe = estimate_model_vram_gb(
             "org/Mixtral-8x7B-Q4_K_M",
             gguf={"total": "oops"},
@@ -148,7 +143,6 @@ class VramAndConfigTests(unittest.TestCase):
         assert vram_moe is not None
         self.assertGreater(vram_moe, 25.0)
 
-        # Dense name without quant uses bf16 heuristic; missing/tiny param names return None.
         vram_bf16, src_bf16 = estimate_model_vram_gb("org/Dense-8B")
         self.assertEqual(src_bf16, "name_bf16_heuristic")
         assert vram_bf16 is not None
@@ -157,7 +151,6 @@ class VramAndConfigTests(unittest.TestCase):
         self.assertEqual(estimate_model_vram_gb("org/NoParamCount"), (None, ""))
         self.assertEqual(estimate_model_vram_gb("org/Micro-0.1B"), (None, ""))
 
-        # Hardware tier edge cases: None/zero VRAM, empty tier list, single-only tier.
         self.assertEqual(classify_hardware_tiers(None, default_hardware_tiers()), [])
         self.assertEqual(classify_hardware_tiers(0.0, default_hardware_tiers()), [])
         self.assertEqual(max_supported_vram_gb([]), 48.0)
@@ -180,7 +173,7 @@ class VramAndConfigTests(unittest.TestCase):
             }
             s = load_settings(config_path=cfg, env=env)
             self.assertIsNone(s.search_url)
-            self.assertEqual(s.days_back, 10)  # env overrides local config
+            self.assertEqual(s.days_back, 10)
             self.assertEqual(s.high_roi_threshold, 82.0)
             self.assertEqual(len(s.hardware_tiers), 1)
             self.assertEqual(s.hardware_tiers[0].id, "small")

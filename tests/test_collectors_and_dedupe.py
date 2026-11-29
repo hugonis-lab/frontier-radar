@@ -183,7 +183,6 @@ class DedupeAndScoringTests(unittest.TestCase):
     def test_state_store_and_kb_deduplication_precision(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            # Create synthetic vega-kb database matching exact vega-kb FTS5 schema
             kb_path = root / "kb.db"
             con = sqlite3.connect(str(kb_path))
             con.executescript(
@@ -214,7 +213,6 @@ class DedupeAndScoringTests(unittest.TestCase):
             self.assertEqual(kb.find_match(old_paper), "research/a.md")
             self.assertEqual(kb.find_match(old_hf), "research/a.md")
 
-            # Verify SQLite state store reporting & cooldown tracking
             now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
             with RadarStateStore(root / "state.db") as st:
                 self.assertEqual(st.is_previously_reported(new_rel), "")

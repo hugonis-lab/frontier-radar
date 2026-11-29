@@ -341,7 +341,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertIn("(defaults)", stdout_t)
         self.assertIn("LLM scouts: deterministic-only", stdout_t)
 
-        # Write config and mock an LLM endpoint to verify loaded + endpoint rendering
         cfg_path.write_text("{}\n", encoding="utf-8")
         ep = LLMEndpoint(
             profile_name="tactical",
@@ -418,7 +417,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertIn("brief=-", lines[2])
 
     def test_check_all_ok_when_searxng_healthy_and_disabled(self) -> None:
-        # 1. Disabled search_url + disabled kb_db_path -> all OK
         rc_dis, out_dis, _ = self._run_cli(["check", "--json"])
         self.assertEqual(rc_dis, 0)
         data_dis = json.loads(out_dis)
@@ -427,7 +425,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertTrue(data_dis["checks"]["kb_dedupe"]["ok"])
         self.assertTrue(data_dis["checks"]["lanes"]["ok"])
 
-        # 2. Enabled search_url returning 200 OK
         with mock.patch("frontier_radar.cli.loopback_http_get", return_value=(200, "OK", b"ok")) as mock_get:
             rc_ok, out_ok, _ = self._run_cli(
                 ["check"],
@@ -439,7 +436,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertNotIn("[FAIL]", out_ok)
 
     def test_check_failure_exit_codes_for_searxng_kb_and_unknown_lanes(self) -> None:
-        # 1. SearXNG HTTP 503
         with mock.patch("frontier_radar.cli.loopback_http_get", return_value=(503, "Service Unavailable", b"")):
             rc_503, out_503, _ = self._run_cli(
                 ["check", "--json"],
@@ -451,7 +447,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertFalse(data_503["checks"]["searxng"]["ok"])
         self.assertIn("HTTP 503", data_503["checks"]["searxng"]["detail"])
 
-        # 2. SearXNG exception
         with mock.patch("frontier_radar.cli.loopback_http_get", side_effect=ConnectionRefusedError("refused")):
             rc_err, out_err, _ = self._run_cli(
                 ["check"],
@@ -460,7 +455,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertEqual(rc_err, 1)
         self.assertIn("[FAIL] searxng: ConnectionRefusedError: refused", out_err)
 
-        # 3. Missing KB database path
         missing_kb = self.root / "nonexistent-kb.db"
         rc_kb, out_kb, _ = self._run_cli(
             ["check", "--json"],
@@ -472,7 +466,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertFalse(data_kb["checks"]["kb_dedupe"]["ok"])
         self.assertEqual(data_kb["checks"]["kb_dedupe"]["detail"], "kb db missing or disabled")
 
-        # 4. Unknown collector lanes in settings
         bad_settings = self._isolated_settings()
         bad_settings.queries = [
             QuerySpec(lane="bogus_b", query="q1", topic="t1"),
@@ -500,7 +493,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertIn("queries", starter)
         self.assertGreater(len(starter["queries"]), 0)
 
-        # Modify file and verify second init-config without --force fails and preserves contents
         sentinel = '{"sentinel": true}\n'
         target.write_text(sentinel, encoding="utf-8")
         rc_dup, stdout_dup, stderr_dup = self._run_cli(["--config", str(target), "init-config"])
@@ -509,7 +501,6 @@ class StatusHistoryCheckInitTests(CliTestBase):
         self.assertIn("--force", stderr_dup)
         self.assertEqual(target.read_text(encoding="utf-8"), sentinel)
 
-        # With --force, overwrites and keeps 0600 permissions
         rc_force, stdout_force, stderr_force = self._run_cli(["--config", str(target), "init-config", "--force"])
         self.assertEqual(rc_force, 0)
         self.assertEqual(stderr_force, "")

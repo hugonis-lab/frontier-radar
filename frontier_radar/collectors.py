@@ -555,7 +555,6 @@ def collect_pypi_releases(spec: QuerySpec, settings: RadarSettings, now_utc: dat
     ]
 
 
-# Register built-in collectors.
 register_collector("searxng", collect_searxng)
 register_collector("arxiv", collect_arxiv)
 register_collector("huggingface", collect_huggingface)

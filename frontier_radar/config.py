@@ -80,7 +80,6 @@ def default_hardware_tiers() -> list[HardwareTier]:
 def default_queries() -> list[QuerySpec]:
     """Generic, portable default radar lanes covering models, releases, and papers."""
     return [
-        # HuggingFace local model & quantization lanes
         QuerySpec(
             lane="huggingface",
             query="NVFP4",
@@ -109,7 +108,6 @@ def default_queries() -> list[QuerySpec]:
             limit=10,
             extra={"sort": "lastModified"},
         ),
-        # GitHub direct release tracking
         QuerySpec(
             lane="github_releases",
             query="vllm-project/vllm",

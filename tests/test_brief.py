@@ -133,7 +133,6 @@ class RenderBriefMarkdownTests(BriefTestBase):
         self.assertEqual(len(content), 220)
 
     def test_tags_dedup_order_and_collisions(self) -> None:
-        # tier id collides with base tag; duplicate tier ids; colliding topic.
         tiers = [_tier("hardware", 24.0, None), _tier("tier_16gb", 16.0, None), _tier("tier_16gb", 16.0, None)]
         settings = self._settings(hardware_tiers=tiers)
         scored = [
@@ -259,7 +258,6 @@ class RenderBriefMarkdownTests(BriefTestBase):
         synthesis = self._synthesis()
         out = self._render([s_summary, s_none], synthesis, settings)
         self.assertIn("- *Summary*: Fallback summary", out)
-        # s_none has no why_it_matters and no summary: only s_summary gets a summary line
         self.assertEqual(out.count("- *Summary*:"), 1)
         self.assertNotIn("- *Signal*:", out)
 

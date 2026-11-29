@@ -41,16 +41,13 @@ def run_radar(
     started_iso = now.replace(microsecond=0).isoformat()
     effective_date = run_date or now.strftime("%Y-%m-%d")
 
-    # 1. Collect concurrently across configured read-only lanes
     if collector_fn is not None:
         raw_items, lane_counts, lane_errors = collector_fn(settings, lanes=lanes, now_utc=now)
     else:
         raw_items, lane_counts, lane_errors = collect_all(settings, lanes=lanes, now_utc=now)
 
-    # 2. Cross-lane in-run deduplication
     unique_items: list[RadarItem] = merge_duplicate_items(raw_items)
 
-    # 3. Persistent state + read-only vega-kb deduplication
     deduped_state = 0
     deduped_kb = 0
     novel_items: list[RadarItem] = []
@@ -69,10 +66,8 @@ def run_radar(
                     continue
             novel_items.append(item)
 
-        # 4. Deterministic scoring & balanced ranking
         scored: list[ScoredItem] = rank_items(novel_items, settings, now_utc=now, max_items=24)
 
-        # 5. Local LLM scout synthesis (with deterministic fallback)
         synthesis = synthesize_brief(
             scored,
             settings,
@@ -80,7 +75,6 @@ def run_radar(
             completion_fn=completion_fn,
         )
 
-        # Apply validated synthesis annotations back onto scored items
         for s in scored:
             note = synthesis.item_notes.get(s.item.canonical_id)
             if note:
@@ -90,7 +84,6 @@ def run_radar(
 
         high_items = [s for s in scored if s.roi_tier == "high"]
 
-        # 6. Write concise Markdown brief (skip on quiet day unless force_brief)
         brief_path_str = ""
         kb_sync_ok: bool | None = None
         kb_sync_summary = ""
@@ -124,7 +117,6 @@ def run_radar(
                 if sync_kb and settings.kb_sync_cmd:
                     kb_sync_ok, kb_sync_summary = trigger_kb_sync(settings.kb_sync_cmd)
 
-        # 7. Non-spammy high-ROI upgrade candidate surfacing
         preferred_cids = [str(c.get("canonical_id") or "") for c in synthesis.upgrade_candidates if c.get("canonical_id")]
         surface_candidates = select_surfaceable_candidates(
             scored, state, settings, preferred_ids=preferred_cids, now_utc=now
@@ -183,7 +175,6 @@ def run_radar(
             ],
         )
 
-        # 8. Calm read-first live status panel update
         if settings.panel_path is not None and not dry_run:
             written_panel = write_radar_panel(
                 settings.panel_path,

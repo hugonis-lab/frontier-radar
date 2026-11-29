@@ -352,22 +352,16 @@ class VegaKBDeduplicator:
             npm_pkg, npm_ver = cid.split("npm:", 1)[1].rsplit("@", 1)
 
         for rel, doc_title_norm, body_low in self._docs:
-            # 1. Exact URL already cited in KB
             if nurl and nurl in body_low:
                 return rel
-            # 2. Exact arXiv paper ID already cited in KB
             if arxiv_id and arxiv_id in body_low:
                 return rel
-            # 3. Exact versioned GitHub release (both repo and exact tag in same doc)
             if gh_repo and gh_tag and gh_repo in body_low and gh_tag in body_low:
                 return rel
-            # 4. Exact versioned npm release (both package and exact version in same doc)
             if npm_pkg and npm_ver and npm_pkg in body_low and npm_ver in body_low:
                 return rel
-            # 5. Exact HuggingFace repo ID already documented in KB
             if hf_repo and hf_repo in body_low:
                 return rel
-            # 6. Near-exact title match (for long paper/article titles >= 28 chars)
             if len(tnorm) >= 28 and (tnorm == doc_title_norm or tnorm in body_low):
                 return rel
 

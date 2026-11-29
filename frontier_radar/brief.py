@@ -58,7 +58,6 @@ def render_brief_markdown(
         "",
     ]
 
-    # High-ROI Upgrade Candidates
     if synthesis.upgrade_candidates:
         lines.append("## High-ROI Upgrade Candidates")
         lines.append("")
@@ -75,7 +74,6 @@ def render_brief_markdown(
             lines.append(f"| {link} | `{target}` | {score} | {rationale} | {next_step} |")
         lines.append("")
 
-    # Grouped sections
     sections: list[tuple[str, list[ScoredItem]]] = [
         ("Local Models & Quants", [s for s in scored_items if s.item.topic == "local_models"]),
         ("Runtime & Ecosystem Releases", [s for s in scored_items if s.item.topic == "releases"]),
@@ -113,7 +111,6 @@ def render_brief_markdown(
                 lines.append(f"  - *Action*: {strip_emojis(s.recommended_action)}")
         lines.append("")
 
-    # Compact operational provenance
     lane_summary = ", ".join(f"{k}={v}" for k, v in sorted(lane_counts.items())) or "none"
     tier_summary = "; ".join(
         f"{t.id} (<={t.max_vram_gb:.0f}GB"

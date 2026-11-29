@@ -254,12 +254,10 @@ class WriteRadarPanelTests(unittest.TestCase):
         bullet_lines = [line for line in md.splitlines() if line.startswith("- **[")]
         self.assertEqual(len(bullet_lines), 3)
         self.assertNotIn(ROCKET, md)
-        # 120-char truncation of rationale
         for line in bullet_lines:
             rationale = line.split("): ", 1)[1]
             self.assertEqual(len(rationale), 120)
 
-        # Also verify 3-item cap for high_candidates and top_candidates
         high_five = [_scored(f"h{i}", score=90.0, title=f"H{i}", why_it_matters="w" * 150) for i in range(5)]
         write_radar_panel(panel_path, report, high_five, now_utc=self.now)
         md_high = json.loads(panel_path.read_text(encoding="utf-8"))["markdown"]
@@ -311,7 +309,6 @@ class SelectSurfaceableCandidatesTests(unittest.TestCase):
             _scored("c", score=90.0, roi_tier="watch"),
             _scored("d", score=70.0, roi_tier="watch"),  # below threshold even if preferred
         ]
-        # b is high-threshold + watch tier: excluded unless preferred; d is below threshold even if preferred
         selected = select_surfaceable_candidates(
             items, self.state, settings, preferred_ids=["c", "d"], now_utc=self.now
         )
@@ -448,9 +445,7 @@ class SurfaceHighRoiCandidatesTests(unittest.TestCase):
         self.assertIn(ROCKET, self._candidates()[0].item.title)  # rocket exists; message strips it
         self.assertNotIn(ROCKET, message)
         self.assertIn("Brief: " + brief_path, message)
-        # 2 candidates + brief line + header line
         self.assertEqual(len(message.splitlines()), 4)
-        # per-candidate summary/why truncation to 140 chars
         long_why_candidates = [
             ScoredItem(
                 item=_item("cid-long", title="Long"),

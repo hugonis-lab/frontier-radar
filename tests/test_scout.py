@@ -214,7 +214,6 @@ class ResolveLlmEndpointsTests(ScoutTestBase):
         self.assertEqual(eps[1].profile_name, "primary")
         self.assertEqual(eps[1].base_url, "http://127.0.0.1:8011/v1")
 
-        # Partial env (url without model, or model without url) should not add an env endpoint.
         partial_url = self._settings(llm_url="http://127.0.0.1:8010/v1", llm_model="", profiles_file=profiles)
         partial_model = self._settings(llm_url="", llm_model="only-model", profiles_file=profiles)
         self.assertEqual(resolve_llm_endpoints(partial_url), [])
@@ -254,7 +253,6 @@ class ResolveLlmEndpointsTests(ScoutTestBase):
         eps = resolve_llm_endpoints(settings)
         self.assertEqual(len(eps), 2)
 
-        # Clamped to supported_efforts[0], explicit 0.0 temperature preserved, max_tokens capped, profile api_key wins.
         self.assertEqual(eps[0].profile_name, "clamped")
         self.assertEqual(eps[0].effort, "low")
         self.assertEqual(eps[0].temperature, 0.0)
@@ -262,7 +260,6 @@ class ResolveLlmEndpointsTests(ScoutTestBase):
         self.assertEqual(eps[0].max_tokens, 1024)
         self.assertEqual(eps[0].api_key, "profile-key")
 
-        # Case-insensitive match retains settings effort; defaults temp=0.3/top_p=0.95; inherits settings api_key.
         self.assertEqual(eps[1].profile_name, "kept")
         self.assertEqual(eps[1].effort, "HIGH")
         self.assertEqual(eps[1].temperature, 0.3)
@@ -383,7 +380,6 @@ class ResolveLlmEndpointsTests(ScoutTestBase):
             ],
         )
 
-        # If llm_fallback_profile points to the same profile already added via chain, it is deduped.
         deduped = resolve_llm_endpoints(
             self._settings(llm_profile="primary", llm_fallback_profile="chained", profiles_file=profiles)
         )
@@ -640,14 +636,12 @@ class DeterministicSynthesisTests(ScoutTestBase):
         )
         self.assertNotIn(ROCKET, syn.executive_summary)
 
-        # Releases branch (dated vs fallback 'recent')
         self.assertEqual(
             syn.item_notes["ghrel:org/runtime@v1"]["why_it_matters"],
             "New upstream release (2026-11-28) matching tracked inference/agent stack.",
         )
         self.assertIn("(recent)", syn.item_notes["ghrel:org/tool@v2"]["why_it_matters"])
 
-        # Local models branch (measured VRAM + tiers vs unmeasured + unclassified)
         self.assertEqual(
             syn.item_notes["hf:org/model-nvfp4"]["why_it_matters"],
             "Local weight footprint ~8.2GB (tier_16gb, tier_24gb); hf:text-gen | 5000 dl.",
@@ -658,11 +652,9 @@ class DeterministicSynthesisTests(ScoutTestBase):
         )
         self.assertNotIn(ZAP, syn.item_notes["hf:org/model-unknown"]["why_it_matters"])
 
-        # Papers prefix branch (papers_quant + papers_agents)
         self.assertIn("Recent paper (2026-11-27)", syn.item_notes["arxiv:2611.00001"]["why_it_matters"])
         self.assertIn("Recent paper (recent)", syn.item_notes["arxiv:2611.00002"]["why_it_matters"])
 
-        # Generic else branch + truncation
         web_note = syn.item_notes["web:signal-1"]
         self.assertTrue(web_note["why_it_matters"].startswith("Fresh web signal (searxng:it"))
         self.assertLessEqual(len(web_note["why_it_matters"]), 180)
@@ -686,7 +678,6 @@ class DeterministicSynthesisTests(ScoutTestBase):
         ]
         syn = deterministic_synthesis(items, settings)
 
-        # Summary includes threshold and first 3 high-ROI titles (emoji stripped), excluding the 4th.
         self.assertIn(
             "4 high-ROI candidate(s) crossed threshold (80): TopOne ; TopTwo; TopThree.",
             syn.executive_summary,
@@ -694,7 +685,6 @@ class DeterministicSynthesisTests(ScoutTestBase):
         self.assertNotIn(ROCKET, syn.executive_summary)
         self.assertNotIn("TopFour", syn.executive_summary)
 
-        # Upgrade candidates capped at max_surface_items=2, emojis stripped, target_tier falls back to topic.
         self.assertEqual(len(syn.upgrade_candidates), 2)
         self.assertEqual(syn.upgrade_candidates[0]["canonical_id"], "id:1")
         self.assertEqual(syn.upgrade_candidates[0]["title"], "TopOne")
@@ -763,46 +753,38 @@ class SynthesizeBriefTests(ScoutTestBase):
                 "executive_summary": f"{ROCKET} Fast v1 ships major throughput improvements.",
                 "items": [
                     "ignore-non-dict",
-                    # Resolved via case-insensitive ref; LLM downgrades high -> watch; blank action keeps deterministic
                     {
                         "ref": "GHREL:ORG/FAST@V1",
                         "roi_tier": "watch",
                         "why_it_matters": f"{ZAP} Faster kernel dispatch.",
                         "recommended_action": "",
                     },
-                    # Resolved via numeric id; score == threshold - 8.0 (70.0) is allowed to be high
                     {
                         "id": "2",
                         "roi_tier": "high",
                         "why_it_matters": "",
                         "recommended_action": "Run isolated quant benchmark.",
                     },
-                    # Score 69.5 < threshold - 8.0 (70.0): promotion to "high" must clamp to "medium"
                     {
                         "ref": "arxiv:2611.99999",
                         "roi_tier": "high",
                         "why_it_matters": "Interesting paper.",
                         "recommended_action": "Skim tables.",
                     },
-                    # Missing both ref and id, unknown ref & invalid id ignored
                     {"roi_tier": "high"},
                     {"ref": "unknown:ref", "id": "not-an-int", "roi_tier": "high"},
                     {"id": 999, "roi_tier": "high"},
                 ],
                 "upgrade_candidates": [
                     "not-a-dict",
-                    # Low-score item (69.5 < 70.0) rejected from upgrade_candidates
                     {"ref": "arxiv:2611.99999", "target_tier": "tier_24gb", "rationale": "Spam"},
-                    # Valid item 1 via ref
                     {
                         "ref": "ghrel:org/fast@v1",
                         "target_tier": f"tier_24gb {CHECK}",
                         "rationale": "Real speedup",
                         "next_step": "Stage upgrade",
                     },
-                    # Duplicate item 1 via numeric id must be skipped
                     {"id": 1, "target_tier": "dup", "rationale": "Dup"},
-                    # Valid item 2 at exact 70.0 boundary; omitted target_tier/rationale/next_step fall back cleanly
                     {"id": 2},
                 ],
             }
@@ -816,26 +798,21 @@ class SynthesizeBriefTests(ScoutTestBase):
         self.assertEqual(syn.error, "")
         self.assertEqual(syn.executive_summary, "Fast v1 ships major throughput improvements.")
 
-        # Item 1: downgraded to watch, emoji stripped, empty action kept deterministic fallback
         n1 = syn.item_notes["ghrel:org/fast@v1"]
         self.assertEqual(n1["roi_tier"], "watch")
         self.assertEqual(n1["why_it_matters"], "Faster kernel dispatch.")
         self.assertIn("Inspect changelog", n1["recommended_action"])
 
-        # Item 2: exact boundary score 70.0 allowed as high, blank why kept deterministic fallback
         n2 = syn.item_notes["hf:org/borderline"]
         self.assertEqual(n2["roi_tier"], "high")
         self.assertIn("Local weight footprint", n2["why_it_matters"])
         self.assertEqual(n2["recommended_action"], "Run isolated quant benchmark.")
 
-        # Item 3: below safety floor (69.5 < 70.0) clamped from high -> medium
         n3 = syn.item_notes["arxiv:2611.99999"]
         self.assertEqual(n3["roi_tier"], "medium")
 
-        # Item 4: omitted by LLM, retains deterministic note
         self.assertIn("Fresh web signal", syn.item_notes["web:untouched"]["why_it_matters"])
 
-        # Upgrade candidates: low-score rejected, duplicate skipped, fallbacks filled
         self.assertEqual(
             [u["canonical_id"] for u in syn.upgrade_candidates],
             ["ghrel:org/fast@v1", "hf:org/borderline"],
@@ -871,7 +848,6 @@ class SynthesizeBriefTests(ScoutTestBase):
         self.assertEqual(syn.mode, "llm")
         self.assertEqual(syn.item_notes["id:high1"]["roi_tier"], "high")
         self.assertEqual(syn.item_notes["id:high1"]["why_it_matters"], "Major kernel rewrite.")
-        # Deterministic upgrade_candidates preserved and capped at max_surface_items=1.
         self.assertEqual([u["canonical_id"] for u in syn.upgrade_candidates], ["id:high1"])
 
     def test_llm_upgrade_candidates_enforces_max_surface_items_cap(self) -> None:
