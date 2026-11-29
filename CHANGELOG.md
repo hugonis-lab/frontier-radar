@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Forgejo and GitHub Actions CI workflows.
 - Unit tests for brief generation and output surface modules.
 - Root open-source community and security policies (`CONTRIBUTING.md`, `SECURITY.md`, and `CODE_OF_CONDUCT.md`).
+- Root repository agent contract (`AGENTS.md`) capturing invariants, Tier-0 status, verification commands, and strict `repo-guard` hygiene rules.
 
 ### Fixed
 - Calibrated scoring diversity, SearXNG categories, arXiv identifier prefixes, and surface formatting.
