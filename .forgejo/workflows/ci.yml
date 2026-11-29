@@ -27,12 +27,15 @@ jobs:
           fi
           git log -1 --oneline
 
-      - name: Run unit tests
+      - name: Run unit tests and enforce coverage floor
         shell: bash
         run: |
           set -euo pipefail
           python3 --version
-          python3 -m unittest discover -s tests -v
+          python3 -m coverage --version
+          TMP_COV="$(mktemp)"
+          trap 'rm -f -- "$TMP_COV"' EXIT
+          COVERAGE_FILE="$TMP_COV" make coverage
 
       - name: Verify CLI entrypoint
         shell: bash

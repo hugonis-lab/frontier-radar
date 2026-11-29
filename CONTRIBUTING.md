@@ -31,7 +31,8 @@ Review [`.env.example`](.env.example) to configure `FRONTIER_RADAR_SEARCH_URL`, 
 Run the full offline unit test suite and CLI entrypoint check before opening a pull request:
 
 ```bash
-python3 -m unittest discover -s tests -v
+make test
+make coverage
 python3 bin/frontier-radar --help >/dev/null
 ```
 

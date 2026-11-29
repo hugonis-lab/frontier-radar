@@ -108,6 +108,62 @@ class VramAndConfigTests(unittest.TestCase):
         self.assertEqual(classify_hardware_tiers(vram_70b_q4, tiers), ["tier_24gb:dual"])
         self.assertEqual(max_supported_vram_gb(tiers), 48.0)
 
+    def test_vram_estimation_covers_safetensors_total_gguf_moe_and_fallbacks(self) -> None:
+        from frontier_radar.models import HardwareTier
+
+        # Invalid/zero parameters ignored; packed I32 4-bit uses 4 bytes per element.
+        st_i32 = {
+            "parameters": {"BAD": "not-a-number", "F16": 0, "I32": 1_000_000_000},
+        }
+        vram_i32, src_i32 = estimate_model_vram_gb("org/Model-GPTQ-4bit", safetensors=st_i32)
+        self.assertEqual(src_i32, "safetensors")
+        self.assertIsNotNone(vram_i32)
+
+        # Fallback to safetensors.total when parameters dict is absent or empty.
+        vram_st_total, src_st_total = estimate_model_vram_gb(
+            "org/Model-Plain",
+            safetensors={"parameters": {}, "total": 8_000_000_000},
+        )
+        self.assertEqual(src_st_total, "safetensors_total")
+        assert vram_st_total is not None
+        self.assertGreater(vram_st_total, 14.0)
+
+        # Non-numeric safetensors.total falls through cleanly to gguf metadata.
+        vram_gguf, src_gguf = estimate_model_vram_gb(
+            "org/Model-GGUF",
+            tags=["gguf"],
+            safetensors={"total": "invalid"},
+            gguf={"total": 7_000_000_000},
+        )
+        self.assertEqual(src_gguf, "gguf")
+        assert vram_gguf is not None
+        self.assertLess(vram_gguf, 6.0)
+
+        # Invalid gguf total falls through to MoE name heuristic.
+        vram_moe, src_moe = estimate_model_vram_gb(
+            "org/Mixtral-8x7B-Q4_K_M",
+            gguf={"total": "oops"},
+        )
+        self.assertEqual(src_moe, "name_quant_heuristic")
+        assert vram_moe is not None
+        self.assertGreater(vram_moe, 25.0)
+
+        # Dense name without quant uses bf16 heuristic; missing/tiny param names return None.
+        vram_bf16, src_bf16 = estimate_model_vram_gb("org/Dense-8B")
+        self.assertEqual(src_bf16, "name_bf16_heuristic")
+        assert vram_bf16 is not None
+        self.assertGreater(vram_bf16, 14.0)
+
+        self.assertEqual(estimate_model_vram_gb("org/NoParamCount"), (None, ""))
+        self.assertEqual(estimate_model_vram_gb("org/Micro-0.1B"), (None, ""))
+
+        # Hardware tier edge cases: None/zero VRAM, empty tier list, single-only tier.
+        self.assertEqual(classify_hardware_tiers(None, default_hardware_tiers()), [])
+        self.assertEqual(classify_hardware_tiers(0.0, default_hardware_tiers()), [])
+        self.assertEqual(max_supported_vram_gb([]), 48.0)
+        single_tier = [HardwareTier(id="solo", label="Solo", max_vram_gb=12.0, dual_max_vram_gb=None)]
+        self.assertEqual(max_supported_vram_gb(single_tier), 12.0)
+
     def test_load_settings_respects_env_and_local_config(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
